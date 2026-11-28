@@ -1,0 +1,36 @@
+name: Build TaskManagerHack DLL
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ master, main ]
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build Release x64
+        run: msbuild TaskManagerHack.sln /p:Configuration=Release /p:Platform=x64 /m
+
+      - name: Collect DLL
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path artifact | Out-Null
+          $dll = Get-ChildItem -Recurse -Filter TaskManagerHack.dll | Where-Object { $_.FullName -match '\\Release\\' } | Select-Object -First 1
+          if (-not $dll) { throw "DLL nao encontrada apos build" }
+          Copy-Item $dll.FullName artifact\TaskManagerHack.dll
+          Write-Host "DLL: $($dll.FullName)"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TaskManagerHack-x64-Release
+          path: artifact/TaskManagerHack.dll
+          if-no-files-found: error
